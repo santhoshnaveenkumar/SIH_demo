@@ -1,0 +1,2700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Livestock Antimicrobial Residue Tracking & Management System</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React and ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel for JSX transformation -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Heroicons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Custom Tailwind Configuration -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            200: '#bfdbfe',
+                            300: '#93c5fd',
+                            400: '#60a5fa',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                            900: '#1e3a8a',
+                        },
+                        secondary: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            200: '#bbf7d0',
+                            300: '#86efac',
+                            400: '#4ade80',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            800: '#166534',
+                            900: '#14532d',
+                        },
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        .sidebar-transition {
+            transition: transform 0.3s ease-in-out;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+        
+        .notification-dot {
+            position: absolute;
+            top: -4px;
+            right: -4px;
+            width: 12px;
+            height: 12px;
+            background-color: #ef4444;
+            border-radius: 50%;
+            border: 2px solid white;
+        }
+        
+        .dark .notification-dot {
+            border-color: #1f2937;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+        
+        // Mock data for the application
+        const mockData = {
+            farms: [
+                { id: 1, name: "Green Valley Farm", location: "Iowa, USA", size: "500 acres", animals: 120, manager: "John Smith" },
+                { id: 2, name: "Sunset Ranch", location: "Texas, USA", size: "750 acres", animals: 85, manager: "Sarah Johnson" },
+                { id: 3, name: "Meadowbrook Farm", location: "California, USA", size: "300 acres", animals: 65, manager: "Michael Brown" },
+                { id: 4, name: "Hilltop Acres", location: "Ohio, USA", size: "450 acres", animals: 95, manager: "Emily Davis" },
+                { id: 5, name: "Prairie View", location: "Nebraska, USA", size: "600 acres", animals: 110, manager: "Robert Wilson" }
+            ],
+            animals: [
+                { id: 1, farmId: 1, name: "Bessie", species: "Cow", breed: "Holstein", age: 4, healthStatus: "Healthy", lastTreatment: "2023-05-15", residueLevel: "Normal", withdrawalPeriodEnds: "2023-06-15" },
+                { id: 2, farmId: 1, name: "Daisy", species: "Cow", breed: "Jersey", age: 3, healthStatus: "Under Treatment", lastTreatment: "2023-06-01", residueLevel: "Elevated", withdrawalPeriodEnds: "2023-07-01" },
+                { id: 3, farmId: 2, name: "Bella", species: "Cow", breed: "Angus", age: 5, healthStatus: "Healthy", lastTreatment: "2023-04-20", residueLevel: "Normal", withdrawalPeriodEnds: "2023-05-20" },
+                { id: 4, farmId: 2, name: "Buttercup", species: "Cow", breed: "Hereford", age: 6, healthStatus: "Healthy", lastTreatment: "2023-03-10", residueLevel: "Normal", withdrawalPeriodEnds: "2023-04-10" },
+                { id: 5, farmId: 3, name: "Rosie", species: "Cow", breed: "Guernsey", age: 4, healthStatus: "Healthy", lastTreatment: "2023-05-05", residueLevel: "Normal", withdrawalPeriodEnds: "2023-06-05" },
+                { id: 6, farmId: 3, name: "Luna", species: "Cow", breed: "Brown Swiss", age: 3, healthStatus: "Under Treatment", lastTreatment: "2023-06-10", residueLevel: "High", withdrawalPeriodEnds: "2023-07-10" },
+                { id: 7, farmId: 4, name: "Clover", species: "Cow", breed: "Ayrshire", age: 5, healthStatus: "Healthy", lastTreatment: "2023-04-15", residueLevel: "Normal", withdrawalPeriodEnds: "2023-05-15" },
+                { id: 8, farmId: 5, name: "Dolly", species: "Cow", breed: "Milking Shorthorn", age: 4, healthStatus: "Healthy", lastTreatment: "2023-05-20", residueLevel: "Normal", withdrawalPeriodEnds: "2023-06-20" }
+            ],
+            products: [
+                { id: 1, name: "Amoxicillin 500mg", category: "Antibiotic", price: 24.99, stock: 120, description: "Broad-spectrum antibiotic effective against a wide range of bacteria", supplier: "MediFarm Inc." },
+                { id: 2, name: "Penicillin G", category: "Antibiotic", price: 18.75, stock: 85, description: "Narrow-spectrum antibiotic effective against gram-positive bacteria", supplier: "VetPharm Ltd." },
+                { id: 3, name: "Tetracycline", category: "Antibiotic", price: 32.50, stock: 65, description: "Broad-spectrum antibiotic effective against many bacterial infections", supplier: "AgriHealth Solutions" },
+                { id: 4, name: "Sulfamethoxazole", category: "Antibiotic", price: 27.80, stock: 45, description: "Sulfonamide antibiotic used to treat various infections", supplier: "MediFarm Inc." },
+                { id: 5, name: "Enrofloxacin", category: "Antibiotic", price: 45.25, stock: 30, description: "Fluoroquinolone antibiotic used in veterinary medicine", supplier: "VetPharm Ltd." },
+                { id: 6, name: "Gentamicin", category: "Antibiotic", price: 38.90, stock: 55, description: "Aminoglycoside antibiotic used to treat serious infections", supplier: "AgriHealth Solutions" }
+            ],
+            orders: [
+                { id: 1, date: "2023-06-01", status: "Delivered", total: 87.45, items: 3, farmId: 1 },
+                { id: 2, date: "2023-06-05", status: "Processing", total: 112.50, items: 4, farmId: 2 },
+                { id: 3, date: "2023-06-10", status: "Shipped", total: 65.25, items: 2, farmId: 3 },
+                { id: 4, date: "2023-06-12", status: "Pending", total: 93.75, items: 3, farmId: 4 },
+                { id: 5, date: "2023-06-15", status: "Delivered", total: 156.80, items: 5, farmId: 5 }
+            ],
+            applications: [
+                { id: 1, title: "Antibiotic Usage Report - Green Valley Farm", date: "2023-06-01", status: "Approved", submittedBy: "John Smith", reviewedBy: "Dr. Emily Chen" },
+                { id: 2, title: "Residue Test Results - Sunset Ranch", date: "2023-06-03", status: "Pending Review", submittedBy: "Sarah Johnson", reviewedBy: null },
+                { id: 3, title: "Treatment Protocol Approval - Meadowbrook Farm", date: "2023-06-05", status: "Rejected", submittedBy: "Michael Brown", reviewedBy: "Dr. Emily Chen" },
+                { id: 4, title: "Antibiotic Usage Report - Hilltop Acres", date: "2023-06-07", status: "Pending Revision", submittedBy: "Emily Davis", reviewedBy: "Dr. Emily Chen" },
+                { id: 5, title: "Residue Test Results - Prairie View", date: "2023-06-10", status: "Approved", submittedBy: "Robert Wilson", reviewedBy: "Dr. Emily Chen" }
+            ],
+            notifications: [
+                { id: 1, title: "New Application Submitted", message: "Residue Test Results from Sunset Ranch requires review", date: "2023-06-12 09:30", read: false, type: "info" },
+                { id: 2, title: "Withdrawal Period Ending", message: "Daisy's withdrawal period ends in 3 days", date: "2023-06-12 10:15", read: false, type: "warning" },
+                { id: 3, title: "Order Shipped", message: "Your order #3 has been shipped", date: "2023-06-11 14:20", read: true, type: "success" },
+                { id: 4, title: "High Residue Level Detected", message: "Luna has abnormally high residue levels", date: "2023-06-10 16:45", read: false, type: "danger" },
+                { id: 5, title: "Application Approved", message: "Antibiotic Usage Report for Prairie View has been approved", date: "2023-06-09 11:30", read: true, type: "success" }
+            ],
+            users: [
+                { id: 1, name: "Admin User", email: "admin@livestocktrack.com", role: "Admin", status: "Active" },
+                { id: 2, name: "John Smith", email: "john@greenvalley.com", role: "Farm Manager", status: "Active" },
+                { id: 3, name: "Sarah Johnson", email: "sarah@sunsetranch.com", role: "Farm Manager", status: "Active" },
+                { id: 4, name: "Dr. Emily Chen", email: "emily@compliance.gov", role: "Compliance Officer", status: "Active" },
+                { id: 5, name: "MediFarm Supplier", email: "supplier@medifarm.com", role: "Supplier", status: "Active" },
+                { id: 6, name: "Robert Wilson", email: "robert@prairieview.com", role: "Farmer", status: "Active" }
+            ]
+        };
+        
+        // Chart data
+        const antimicrobialUsageData = {
+            labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+            datasets: [
+                {
+                    label: 'Antibiotic Usage (kg)',
+                    data: [65, 59, 80, 81, 56, 55],
+                    backgroundColor: 'rgba(59, 130, 246, 0.5)',
+                    borderColor: 'rgba(59, 130, 246, 1)',
+                    borderWidth: 1,
+                },
+            ],
+        };
+        
+        const residueLevelsData = {
+            labels: ['Green Valley', 'Sunset Ranch', 'Meadowbrook', 'Hilltop Acres', 'Prairie View'],
+            datasets: [
+                {
+                    label: 'Normal Levels',
+                    data: [85, 70, 90, 95, 80],
+                    backgroundColor: 'rgba(34, 197, 94, 0.5)',
+                },
+                {
+                    label: 'Elevated Levels',
+                    data: [10, 20, 5, 3, 15],
+                    backgroundColor: 'rgba(249, 115, 22, 0.5)',
+                },
+                {
+                    label: 'High Levels',
+                    data: [5, 10, 5, 2, 5],
+                    backgroundColor: 'rgba(239, 68, 68, 0.5)',
+                },
+            ],
+        };
+        
+        const complianceStatusData = {
+            labels: ['Compliant', 'Pending Review', 'Non-Compliant'],
+            datasets: [
+                {
+                    data: [75, 15, 10],
+                    backgroundColor: [
+                        'rgba(34, 197, 94, 0.7)',
+                        'rgba(249, 115, 22, 0.7)',
+                        'rgba(239, 68, 68, 0.7)',
+                    ],
+                    borderColor: [
+                        'rgba(34, 197, 94, 1)',
+                        'rgba(249, 115, 22, 1)',
+                        'rgba(239, 68, 68, 1)',
+                    ],
+                    borderWidth: 1,
+                },
+            ],
+        };
+        
+        // Main App Component
+        function App() {
+            const [darkMode, setDarkMode] = useState(false);
+            const [userRole, setUserRole] = useState('Admin'); // Default role for demo
+            const [sidebarOpen, setSidebarOpen] = useState(true);
+            const [currentPage, setCurrentPage] = useState('dashboard');
+            const [notifications, setNotifications] = useState(mockData.notifications);
+            const [unreadCount, setUnreadCount] = useState(0);
+            
+            // Toggle dark mode
+            const toggleDarkMode = () => {
+                setDarkMode(!darkMode);
+                if (!darkMode) {
+                    document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                }
+            };
+            
+            // Calculate unread notifications
+            useEffect(() => {
+                const count = notifications.filter(notification => !notification.read).length;
+                setUnreadCount(count);
+            }, [notifications]);
+            
+            // Mark notification as read
+            const markAsRead = (id) => {
+                setNotifications(notifications.map(notification => 
+                    notification.id === id ? { ...notification, read: true } : notification
+                ));
+            };
+            
+            // Render the current page based on currentPage state
+            const renderPage = () => {
+                switch (currentPage) {
+                    case 'dashboard':
+                        return <DashboardPage data={mockData} />;
+                    case 'farms':
+                        return <FarmsPage data={mockData} />;
+                    case 'animals':
+                        return <AnimalsPage data={mockData} />;
+                    case 'marketplace':
+                        return <MarketplacePage data={mockData} />;
+                    case 'orders':
+                        return <OrdersPage data={mockData} />;
+                    case 'compliance':
+                        return <CompliancePage data={mockData} />;
+                    case 'users':
+                        return <UsersPage data={mockData} userRole={userRole} />;
+                    case 'notifications':
+                        return <NotificationsPage 
+                            notifications={notifications} 
+                            markAsRead={markAsRead} 
+                        />;
+                    default:
+                        return <DashboardPage data={mockData} />;
+                }
+            };
+            
+            // Navigation items based on user role
+            const getNavItems = () => {
+                const baseItems = [
+                    { id: 'dashboard', label: 'Dashboard', icon: 'fas fa-chart-line', roles: ['Admin', 'Farm Manager', 'Compliance Officer', 'Supplier', 'Farmer'] },
+                    { id: 'farms', label: 'Farm Management', icon: 'fas fa-tractor', roles: ['Admin', 'Farm Manager'] },
+                    { id: 'animals', label: 'Animal Management', icon: 'fas fa-cow', roles: ['Admin', 'Farm Manager', 'Farmer'] },
+                    { id: 'marketplace', label: 'Marketplace', icon: 'fas fa-shopping-cart', roles: ['Admin', 'Farm Manager', 'Farmer'] },
+                    { id: 'orders', label: 'Orders', icon: 'fas fa-box', roles: ['Admin', 'Farm Manager', 'Supplier', 'Farmer'] },
+                    { id: 'compliance', label: 'Compliance', icon: 'fas fa-clipboard-check', roles: ['Admin', 'Farm Manager', 'Compliance Officer', 'Farmer'] },
+                    { id: 'users', label: 'User Management', icon: 'fas fa-users', roles: ['Admin'] },
+                ];
+                
+                return baseItems.filter(item => item.roles.includes(userRole));
+            };
+            
+            const navItems = getNavItems();
+            
+            return (
+                <div className={`flex h-screen ${darkMode ? 'dark' : ''}`}>
+                    {/* Sidebar */}
+                    <div className={`bg-gray-800 text-white w-64 flex-shrink-0 sidebar-transition ${sidebarOpen ? '' : '-translate-x-full'} md:translate-x-0 fixed md:static z-30 h-full`}>
+                        <div className="p-4 border-b border-gray-700">
+                            <h1 className="text-xl font-bold flex items-center">
+                                <i className="fas fa-cow mr-2 text-green-400"></i>
+                                Livestock Track
+                            </h1>
+                        </div>
+                        
+                        <div className="p-4">
+                            <div className="mb-6">
+                                <label className="block text-sm font-medium mb-2">User Role</label>
+                                <select 
+                                    className="w-full bg-gray-700 border border-gray-600 rounded-md p-2 text-white"
+                                    value={userRole}
+                                    onChange={(e) => setUserRole(e.target.value)}
+                                >
+                                    <option value="Admin">Admin</option>
+                                    <option value="Farm Manager">Farm Manager</option>
+                                    <option value="Compliance Officer">Compliance Officer</option>
+                                    <option value="Supplier">Supplier</option>
+                                    <option value="Farmer">Farmer</option>
+                                </select>
+                            </div>
+                            
+                            <nav>
+                                <ul>
+                                    {navItems.map(item => (
+                                        <li key={item.id} className="mb-2">
+                                            <button
+                                                className={`flex items-center w-full p-3 rounded-md ${currentPage === item.id ? 'bg-primary-600' : 'hover:bg-gray-700'}`}
+                                                onClick={() => setCurrentPage(item.id)}
+                                            >
+                                                <i className={`${item.icon} mr-3`}></i>
+                                                {item.label}
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </nav>
+                        </div>
+                    </div>
+                    
+                    {/* Main Content */}
+                    <div className="flex-1 flex flex-col overflow-hidden">
+                        {/* Top Navigation */}
+                        <header className="bg-white dark:bg-gray-800 shadow-sm z-10">
+                            <div className="flex items-center justify-between p-4">
+                                <div className="flex items-center">
+                                    <button 
+                                        className="md:hidden mr-4 text-gray-600 dark:text-gray-300"
+                                        onClick={() => setSidebarOpen(!sidebarOpen)}
+                                    >
+                                        <i className="fas fa-bars"></i>
+                                    </button>
+                                    <h2 className="text-xl font-semibold capitalize">{currentPage}</h2>
+                                </div>
+                                
+                                <div className="flex items-center space-x-4">
+                                    <button 
+                                        className="relative p-2 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
+                                        onClick={() => setCurrentPage('notifications')}
+                                    >
+                                        <i className="fas fa-bell"></i>
+                                        {unreadCount > 0 && <span className="notification-dot"></span>}
+                                    </button>
+                                    
+                                    <button 
+                                        className="p-2 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
+                                        onClick={toggleDarkMode}
+                                    >
+                                        {darkMode ? <i className="fas fa-sun"></i> : <i className="fas fa-moon"></i>}
+                                    </button>
+                                    
+                                    <div className="flex items-center">
+                                        <div className="w-8 h-8 rounded-full bg-primary-500 flex items-center justify-center text-white font-semibold">
+                                            {userRole.charAt(0)}
+                                        </div>
+                                        <span className="ml-2 hidden md:inline">{userRole}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </header>
+                        
+                        {/* Page Content */}
+                        <main className="flex-1 overflow-y-auto p-4 bg-gray-50 dark:bg-gray-900 fade-in">
+                            {renderPage()}
+                        </main>
+                    </div>
+                </div>
+            );
+        }
+        
+        // Dashboard Page Component
+        function DashboardPage({ data }) {
+            const chartRef = useRef(null);
+            const residueChartRef = useRef(null);
+            const complianceChartRef = useRef(null);
+            
+            useEffect(() => {
+                // Antimicrobial Usage Chart
+                if (chartRef.current) {
+                    new Chart(chartRef.current, {
+                        type: 'line',
+                        data: antimicrobialUsageData,
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    position: 'top',
+                                },
+                                title: {
+                                    display: true,
+                                    text: 'Monthly Antimicrobial Usage'
+                                }
+                            },
+                        },
+                    });
+                }
+                
+                // Residue Levels Chart
+                if (residueChartRef.current) {
+                    new Chart(residueChartRef.current, {
+                        type: 'bar',
+                        data: residueLevelsData,
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    position: 'top',
+                                },
+                                title: {
+                                    display: true,
+                                    text: 'Residue Levels by Farm'
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    stacked: true,
+                                },
+                                y: {
+                                    stacked: true,
+                                }
+                            }
+                        },
+                    });
+                }
+                
+                // Compliance Status Chart
+                if (complianceChartRef.current) {
+                    new Chart(complianceChartRef.current, {
+                        type: 'pie',
+                        data: complianceStatusData,
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    position: 'top',
+                                },
+                                title: {
+                                    display: true,
+                                    text: 'Compliance Status'
+                                }
+                            },
+                        },
+                    });
+                }
+            }, []);
+            
+            return (
+                <div>
+                    <div className="mb-6">
+                        <h1 className="text-2xl font-bold">Dashboard</h1>
+                        <p className="text-gray-600 dark:text-gray-400">Overview of livestock antimicrobial tracking and management</p>
+                    </div>
+                    
+                    {/* Summary Cards */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+                            <div className="flex items-center">
+                                <div className="p-3 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-300">
+                                    <i className="fas fa-tractor text-xl"></i>
+                                </div>
+                                <div className="ml-4">
+                                    <h3 className="text-lg font-semibold">Total Farms</h3>
+                                    <p className="text-2xl font-bold">{data.farms.length}</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+                            <div className="flex items-center">
+                                <div className="p-3 rounded-full bg-green-100 dark:bg-green-900 text-green-600 dark:text-green-300">
+                                    <i className="fas fa-cow text-xl"></i>
+                                </div>
+                                <div className="ml-4">
+                                    <h3 className="text-lg font-semibold">Total Animals</h3>
+                                    <p className="text-2xl font-bold">{data.animals.length}</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+                            <div className="flex items-center">
+                                <div className="p-3 rounded-full bg-yellow-100 dark:bg-yellow-900 text-yellow-600 dark:text-yellow-300">
+                                    <i className="fas fa-clipboard-list text-xl"></i>
+                                </div>
+                                <div className="ml-4">
+                                    <h3 className="text-lg font-semibold">Pending Applications</h3>
+                                    <p className="text-2xl font-bold">
+                                        {data.applications.filter(app => app.status === 'Pending Review' || app.status === 'Pending Revision').length}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+                            <div className="flex items-center">
+                                <div className="p-3 rounded-full bg-red-100 dark:bg-red-900 text-red-600 dark:text-red-300">
+                                    <i className="fas fa-exclamation-triangle text-xl"></i>
+                                </div>
+                                <div className="ml-4">
+                                    <h3 className="text-lg font-semibold">Recent Alerts</h3>
+                                    <p className="text-2xl font-bold">
+                                        {data.notifications.filter(notif => !notif.read).length}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {/* Charts */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+                            <div className="chart-container">
+                                <canvas ref={chartRef}></canvas>
+                            </div>
+                        </div>
+                        
+                        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+                            <div className="chart-container">
+                                <canvas ref={residueChartRef}></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+                            <div className="chart-container">
+                                <canvas ref={complianceChartRef}></canvas>
+                            </div>
+                        </div>
+                        
+                        <div className="lg:col-span-2 bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+                            <h3 className="text-lg font-semibold mb-4">Recent Applications</h3>
+                            <div className="overflow-x-auto">
+                                <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                                    <thead>
+                                        <tr>
+                                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Title</th>
+                                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Date</th>
+                                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                                        {data.applications.slice(0, 5).map(app => (
+                                            <tr key={app.id}>
+                                                <td className="px-4 py-3 whitespace-nowrap">{app.title}</td>
+                                                <td className="px-4 py-3 whitespace-nowrap">{app.date}</td>
+                                                <td className="px-4 py-3 whitespace-nowrap">
+                                                    <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                                                        app.status === 'Approved' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100' :
+                                                        app.status === 'Pending Review' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100' :
+                                                        app.status === 'Pending Revision' ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100' :
+                                                        'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100'
+                                                    }`}>
+                                                        {app.status}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+        
+        // Farms Page Component
+        function FarmsPage({ data }) {
+            const [farms, setFarms] = useState(data.farms);
+            const [searchTerm, setSearchTerm] = useState('');
+            const [showAddModal, setShowAddModal] = useState(false);
+            const [editingFarm, setEditingFarm] = useState(null);
+            const [newFarm, setNewFarm] = useState({
+                name: '',
+                location: '',
+                size: '',
+                animals: 0,
+                manager: ''
+            });
+            
+            const filteredFarms = farms.filter(farm => 
+                farm.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                farm.location.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                farm.manager.toLowerCase().includes(searchTerm.toLowerCase())
+            );
+            
+            const handleAddFarm = () => {
+                if (newFarm.name && newFarm.location && newFarm.size && newFarm.manager) {
+                    const farm = {
+                        id: farms.length + 1,
+                        ...newFarm
+                    };
+                    setFarms([...farms, farm]);
+                    setNewFarm({
+                        name: '',
+                        location: '',
+                        size: '',
+                        animals: 0,
+                        manager: ''
+                    });
+                    setShowAddModal(false);
+                }
+            };
+            
+            const handleEditFarm = (farm) => {
+                setEditingFarm(farm);
+                setNewFarm({
+                    name: farm.name,
+                    location: farm.location,
+                    size: farm.size,
+                    animals: farm.animals,
+                    manager: farm.manager
+                });
+                setShowAddModal(true);
+            };
+            
+            const handleUpdateFarm = () => {
+                if (editingFarm && newFarm.name && newFarm.location && newFarm.size && newFarm.manager) {
+                    setFarms(farms.map(farm => 
+                        farm.id === editingFarm.id ? { ...editingFarm, ...newFarm } : farm
+                    ));
+                    setEditingFarm(null);
+                    setNewFarm({
+                        name: '',
+                        location: '',
+                        size: '',
+                        animals: 0,
+                        manager: ''
+                    });
+                    setShowAddModal(false);
+                }
+            };
+            
+            const handleDeleteFarm = (id) => {
+                if (window.confirm('Are you sure you want to delete this farm?')) {
+                    setFarms(farms.filter(farm => farm.id !== id));
+                }
+            };
+            
+            return (
+                <div>
+                    <div className="flex justify-between items-center mb-6">
+                        <div>
+                            <h1 className="text-2xl font-bold">Farm Management</h1>
+                            <p className="text-gray-600 dark:text-gray-400">Manage your livestock farms</p>
+                        </div>
+                        <button 
+                            className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-md flex items-center"
+                            onClick={() => {
+                                setEditingFarm(null);
+                                setNewFarm({
+                                    name: '',
+                                    location: '',
+                                    size: '',
+                                    animals: 0,
+                                    manager: ''
+                                });
+                                setShowAddModal(true);
+                            }}
+                        >
+                            <i className="fas fa-plus mr-2"></i>
+                            Add Farm
+                        </button>
+                    </div>
+                    
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow mb-6">
+                        <div className="p-4 border-b border-gray-200 dark:border-gray-700">
+                            <div className="flex flex-col md:flex-row md:items-center md:justify-between">
+                                <div className="relative mb-4 md:mb-0 md:w-1/3">
+                                    <input
+                                        type="text"
+                                        placeholder="Search farms..."
+                                        className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                    />
+                                    <i className="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                                </div>
+                                <div className="flex space-x-2">
+                                    <button className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700">
+                                        <i className="fas fa-download mr-2"></i>
+                                        Export
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div className="overflow-x-auto">
+                            <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                                <thead>
+                                    <tr>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Farm Name</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Location</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Size</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Animals</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Manager</th>
+                                        <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                                    {filteredFarms.map(farm => (
+                                        <tr key={farm.id}>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="flex items-center">
+                                                    <div className="flex-shrink-0 h-10 w-10 bg-primary-100 dark:bg-primary-900 rounded-full flex items-center justify-center">
+                                                        <i className="fas fa-tractor text-primary-600 dark:text-primary-300"></i>
+                                                    </div>
+                                                    <div className="ml-4">
+                                                        <div className="text-sm font-medium">{farm.name}</div>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm">{farm.location}</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm">{farm.size}</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm">{farm.animals}</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm">{farm.manager}</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                                <button 
+                                                    className="text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 mr-3"
+                                                    onClick={() => handleEditFarm(farm)}
+                                                >
+                                                    <i className="fas fa-edit"></i>
+                                                </button>
+                                                <button 
+                                                    className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
+                                                    onClick={() => handleDeleteFarm(farm.id)}
+                                                >
+                                                    <i className="fas fa-trash"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    {/* Add/Edit Farm Modal */}
+                    {showAddModal && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg w-full max-w-md">
+                                <div className="p-6">
+                                    <h3 className="text-xl font-semibold mb-4">
+                                        {editingFarm ? 'Edit Farm' : 'Add New Farm'}
+                                    </h3>
+                                    
+                                    <div className="space-y-4">
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Farm Name</label>
+                                            <input
+                                                type="text"
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={newFarm.name}
+                                                onChange={(e) => setNewFarm({...newFarm, name: e.target.value})}
+                                            />
+                                        </div>
+                                        
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Location</label>
+                                            <input
+                                                type="text"
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={newFarm.location}
+                                                onChange={(e) => setNewFarm({...newFarm, location: e.target.value})}
+                                            />
+                                        </div>
+                                        
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Size</label>
+                                            <input
+                                                type="text"
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={newFarm.size}
+                                                onChange={(e) => setNewFarm({...newFarm, size: e.target.value})}
+                                            />
+                                        </div>
+                                        
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Number of Animals</label>
+                                            <input
+                                                type="number"
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={newFarm.animals}
+                                                onChange={(e) => setNewFarm({...newFarm, animals: parseInt(e.target.value)})}
+                                            />
+                                        </div>
+                                        
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Farm Manager</label>
+                                            <input
+                                                type="text"
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={newFarm.manager}
+                                                onChange={(e) => setNewFarm({...newFarm, manager: e.target.value})}
+                                            />
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="flex justify-end space-x-3 mt-6">
+                                        <button 
+                                            className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
+                                            onClick={() => setShowAddModal(false)}
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button 
+                                            className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-md"
+                                            onClick={editingFarm ? handleUpdateFarm : handleAddFarm}
+                                        >
+                                            {editingFarm ? 'Update Farm' : 'Add Farm'}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+        
+        // Animals Page Component
+        function AnimalsPage({ data }) {
+            const [animals, setAnimals] = useState(data.animals);
+            const [searchTerm, setSearchTerm] = useState('');
+            const [filterFarm, setFilterFarm] = useState('');
+            const [filterSpecies, setFilterSpecies] = useState('');
+            const [filterHealth, setFilterHealth] = useState('');
+            const [showAddModal, setShowAddModal] = useState(false);
+            const [editingAnimal, setEditingAnimal] = useState(null);
+            const [newAnimal, setNewAnimal] = useState({
+                name: '',
+                species: '',
+                breed: '',
+                age: 0,
+                healthStatus: '',
+                lastTreatment: '',
+                residueLevel: '',
+                withdrawalPeriodEnds: '',
+                farmId: 1
+            });
+            
+            const filteredAnimals = animals.filter(animal => {
+                const matchesSearch = animal.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                                    animal.breed.toLowerCase().includes(searchTerm.toLowerCase());
+                const matchesFarm = filterFarm ? animal.farmId === parseInt(filterFarm) : true;
+                const matchesSpecies = filterSpecies ? animal.species === filterSpecies : true;
+                const matchesHealth = filterHealth ? animal.healthStatus === filterHealth : true;
+                
+                return matchesSearch && matchesFarm && matchesSpecies && matchesHealth;
+            });
+            
+            const handleAddAnimal = () => {
+                if (newAnimal.name && newAnimal.species && newAnimal.breed && newAnimal.healthStatus) {
+                    const animal = {
+                        id: animals.length + 1,
+                        ...newAnimal
+                    };
+                    setAnimals([...animals, animal]);
+                    setNewAnimal({
+                        name: '',
+                        species: '',
+                        breed: '',
+                        age: 0,
+                        healthStatus: '',
+                        lastTreatment: '',
+                        residueLevel: '',
+                        withdrawalPeriodEnds: '',
+                        farmId: 1
+                    });
+                    setShowAddModal(false);
+                }
+            };
+            
+            const handleEditAnimal = (animal) => {
+                setEditingAnimal(animal);
+                setNewAnimal({
+                    name: animal.name,
+                    species: animal.species,
+                    breed: animal.breed,
+                    age: animal.age,
+                    healthStatus: animal.healthStatus,
+                    lastTreatment: animal.lastTreatment,
+                    residueLevel: animal.residueLevel,
+                    withdrawalPeriodEnds: animal.withdrawalPeriodEnds,
+                    farmId: animal.farmId
+                });
+                setShowAddModal(true);
+            };
+            
+            const handleUpdateAnimal = () => {
+                if (editingAnimal && newAnimal.name && newAnimal.species && newAnimal.breed && newAnimal.healthStatus) {
+                    setAnimals(animals.map(animal => 
+                        animal.id === editingAnimal.id ? { ...editingAnimal, ...newAnimal } : animal
+                    ));
+                    setEditingAnimal(null);
+                    setNewAnimal({
+                        name: '',
+                        species: '',
+                        breed: '',
+                        age: 0,
+                        healthStatus: '',
+                        lastTreatment: '',
+                        residueLevel: '',
+                        withdrawalPeriodEnds: '',
+                        farmId: 1
+                    });
+                    setShowAddModal(false);
+                }
+            };
+            
+            const handleDeleteAnimal = (id) => {
+                if (window.confirm('Are you sure you want to delete this animal?')) {
+                    setAnimals(animals.filter(animal => animal.id !== id));
+                }
+            };
+            
+            const getFarmName = (farmId) => {
+                const farm = data.farms.find(f => f.id === farmId);
+                return farm ? farm.name : 'Unknown';
+            };
+            
+            return (
+                <div>
+                    <div className="flex justify-between items-center mb-6">
+                        <div>
+                            <h1 className="text-2xl font-bold">Animal Management</h1>
+                            <p className="text-gray-600 dark:text-gray-400">Track and manage livestock health and treatment</p>
+                        </div>
+                        <button 
+                            className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-md flex items-center"
+                            onClick={() => {
+                                setEditingAnimal(null);
+                                setNewAnimal({
+                                    name: '',
+                                    species: '',
+                                    breed: '',
+                                    age: 0,
+                                    healthStatus: '',
+                                    lastTreatment: '',
+                                    residueLevel: '',
+                                    withdrawalPeriodEnds: '',
+                                    farmId: 1
+                                });
+                                setShowAddModal(true);
+                            }}
+                        >
+                            <i className="fas fa-plus mr-2"></i>
+                            Add Animal
+                        </button>
+                    </div>
+                    
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow mb-6">
+                        <div className="p-4 border-b border-gray-200 dark:border-gray-700">
+                            <div className="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
+                                <div className="relative md:w-1/3">
+                                    <input
+                                        type="text"
+                                        placeholder="Search animals..."
+                                        className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                    />
+                                    <i className="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                                </div>
+                                
+                                <div className="flex flex-col md:flex-row space-y-2 md:space-y-0 md:space-x-2">
+                                    <select
+                                        className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                        value={filterFarm}
+                                        onChange={(e) => setFilterFarm(e.target.value)}
+                                    >
+                                        <option value="">All Farms</option>
+                                        {data.farms.map(farm => (
+                                            <option key={farm.id} value={farm.id}>{farm.name}</option>
+                                        ))}
+                                    </select>
+                                    
+                                    <select
+                                        className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                        value={filterSpecies}
+                                        onChange={(e) => setFilterSpecies(e.target.value)}
+                                    >
+                                        <option value="">All Species</option>
+                                        <option value="Cow">Cow</option>
+                                        <option value="Pig">Pig</option>
+                                        <option value="Chicken">Chicken</option>
+                                        <option value="Sheep">Sheep</option>
+                                    </select>
+                                    
+                                    <select
+                                        className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                        value={filterHealth}
+                                        onChange={(e) => setFilterHealth(e.target.value)}
+                                    >
+                                        <option value="">All Health Status</option>
+                                        <option value="Healthy">Healthy</option>
+                                        <option value="Under Treatment">Under Treatment</option>
+                                        <option value="Recovering">Recovering</option>
+                                    </select>
+                                </div>
+                                
+                                <div className="flex space-x-2">
+                                    <button className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700">
+                                        <i className="fas fa-download mr-2"></i>
+                                        Export
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div className="overflow-x-auto">
+                            <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                                <thead>
+                                    <tr>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Name</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Species</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Breed</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Farm</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Health Status</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Residue Level</th>
+                                        <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                                    {filteredAnimals.map(animal => (
+                                        <tr key={animal.id}>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="flex items-center">
+                                                    <div className="flex-shrink-0 h-10 w-10 bg-green-100 dark:bg-green-900 rounded-full flex items-center justify-center">
+                                                        <i className="fas fa-cow text-green-600 dark:text-green-300"></i>
+                                                    </div>
+                                                    <div className="ml-4">
+                                                        <div className="text-sm font-medium">{animal.name}</div>
+                                                        <div className="text-sm text-gray-500 dark:text-gray-400">{animal.age} years</div>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm">{animal.species}</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm">{animal.breed}</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm">{getFarmName(animal.farmId)}</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                                                    animal.healthStatus === 'Healthy' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100' :
+                                                    animal.healthStatus === 'Under Treatment' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100' :
+                                                    'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100'
+                                                }`}>
+                                                    {animal.healthStatus}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                                                    animal.residueLevel === 'Normal' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100' :
+                                                    animal.residueLevel === 'Elevated' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100' :
+                                                    'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100'
+                                                }`}>
+                                                    {animal.residueLevel}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                                <button 
+                                                    className="text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 mr-3"
+                                                    onClick={() => handleEditAnimal(animal)}
+                                                >
+                                                    <i className="fas fa-edit"></i>
+                                                </button>
+                                                <button 
+                                                    className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
+                                                    onClick={() => handleDeleteAnimal(animal.id)}
+                                                >
+                                                    <i className="fas fa-trash"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    {/* Add/Edit Animal Modal */}
+                    {showAddModal && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg w-full max-w-md">
+                                <div className="p-6">
+                                    <h3 className="text-xl font-semibold mb-4">
+                                        {editingAnimal ? 'Edit Animal' : 'Add New Animal'}
+                                    </h3>
+                                    
+                                    <div className="space-y-4">
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Name</label>
+                                            <input
+                                                type="text"
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={newAnimal.name}
+                                                onChange={(e) => setNewAnimal({...newAnimal, name: e.target.value})}
+                                            />
+                                        </div>
+                                        
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Species</label>
+                                            <select
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={newAnimal.species}
+                                                onChange={(e) => setNewAnimal({...newAnimal, species: e.target.value})}
+                                            >
+                                                <option value="">Select Species</option>
+                                                <option value="Cow">Cow</option>
+                                                <option value="Pig">Pig</option>
+                                                <option value="Chicken">Chicken</option>
+                                                <option value="Sheep">Sheep</option>
+                                            </select>
+                                        </div>
+                                        
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Breed</label>
+                                            <input
+                                                type="text"
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={newAnimal.breed}
+                                                onChange={(e) => setNewAnimal({...newAnimal, breed: e.target.value})}
+                                            />
+                                        </div>
+                                        
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Age (years)</label>
+                                            <input
+                                                type="number"
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={newAnimal.age}
+                                                onChange={(e) => setNewAnimal({...newAnimal, age: parseInt(e.target.value)})}
+                                            />
+                                        </div>
+                                        
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Health Status</label>
+                                            <select
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={newAnimal.healthStatus}
+                                                onChange={(e) => setNewAnimal({...newAnimal, healthStatus: e.target.value})}
+                                            >
+                                                <option value="">Select Status</option>
+                                                <option value="Healthy">Healthy</option>
+                                                <option value="Under Treatment">Under Treatment</option>
+                                                <option value="Recovering">Recovering</option>
+                                            </select>
+                                        </div>
+                                        
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Farm</label>
+                                            <select
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={newAnimal.farmId}
+                                                onChange={(e) => setNewAnimal({...newAnimal, farmId: parseInt(e.target.value)})}
+                                            >
+                                                {data.farms.map(farm => (
+                                                    <option key={farm.id} value={farm.id}>{farm.name}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Last Treatment Date</label>
+                                            <input
+                                                type="date"
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={newAnimal.lastTreatment}
+                                                onChange={(e) => setNewAnimal({...newAnimal, lastTreatment: e.target.value})}
+                                            />
+                                        </div>
+                                        
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Residue Level</label>
+                                            <select
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={newAnimal.residueLevel}
+                                                onChange={(e) => setNewAnimal({...newAnimal, residueLevel: e.target.value})}
+                                            >
+                                                <option value="">Select Level</option>
+                                                <option value="Normal">Normal</option>
+                                                <option value="Elevated">Elevated</option>
+                                                <option value="High">High</option>
+                                            </select>
+                                        </div>
+                                        
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Withdrawal Period Ends</label>
+                                            <input
+                                                type="date"
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={newAnimal.withdrawalPeriodEnds}
+                                                onChange={(e) => setNewAnimal({...newAnimal, withdrawalPeriodEnds: e.target.value})}
+                                            />
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="flex justify-end space-x-3 mt-6">
+                                        <button 
+                                            className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
+                                            onClick={() => setShowAddModal(false)}
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button 
+                                            className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-md"
+                                            onClick={editingAnimal ? handleUpdateAnimal : handleAddAnimal}
+                                        >
+                                            {editingAnimal ? 'Update Animal' : 'Add Animal'}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+        
+        // Marketplace Page Component
+        function MarketplacePage({ data }) {
+            const [products, setProducts] = useState(data.products);
+            const [searchTerm, setSearchTerm] = useState('');
+            const [filterCategory, setFilterCategory] = useState('');
+            const [cart, setCart] = useState([]);
+            const [showCart, setShowCart] = useState(false);
+            const [showCheckout, setShowCheckout] = useState(false);
+            const [orderDetails, setOrderDetails] = useState({
+                farmId: 1,
+                deliveryAddress: '',
+                paymentMethod: 'Credit Card'
+            });
+            
+            const filteredProducts = products.filter(product => {
+                const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                                    product.description.toLowerCase().includes(searchTerm.toLowerCase());
+                const matchesCategory = filterCategory ? product.category === filterCategory : true;
+                
+                return matchesSearch && matchesCategory;
+            });
+            
+            const addToCart = (product) => {
+                const existingItem = cart.find(item => item.id === product.id);
+                
+                if (existingItem) {
+                    setCart(cart.map(item => 
+                        item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
+                    ));
+                } else {
+                    setCart([...cart, { ...product, quantity: 1 }]);
+                }
+            };
+            
+            const removeFromCart = (id) => {
+                setCart(cart.filter(item => item.id !== id));
+            };
+            
+            const updateQuantity = (id, quantity) => {
+                if (quantity < 1) {
+                    removeFromCart(id);
+                    return;
+                }
+                
+                setCart(cart.map(item => 
+                    item.id === id ? { ...item, quantity } : item
+                ));
+            };
+            
+            const calculateTotal = () => {
+                return cart.reduce((total, item) => total + (item.price * item.quantity), 0);
+            };
+            
+            const handleCheckout = () => {
+                if (cart.length === 0) return;
+                
+                if (orderDetails.farmId && orderDetails.deliveryAddress) {
+                    alert(`Order placed successfully! Total: $${calculateTotal().toFixed(2)}`);
+                    setCart([]);
+                    setShowCheckout(false);
+                    setShowCart(false);
+                } else {
+                    alert('Please fill in all required fields');
+                }
+            };
+            
+            const getFarmName = (farmId) => {
+                const farm = data.farms.find(f => f.id === farmId);
+                return farm ? farm.name : 'Unknown';
+            };
+            
+            return (
+                <div>
+                    <div className="flex justify-between items-center mb-6">
+                        <div>
+                            <h1 className="text-2xl font-bold">Antimicrobial Marketplace</h1>
+                            <p className="text-gray-600 dark:text-gray-400">Browse and purchase authorized antimicrobials</p>
+                        </div>
+                        <button 
+                            className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-md flex items-center relative"
+                            onClick={() => setShowCart(true)}
+                        >
+                            <i className="fas fa-shopping-cart mr-2"></i>
+                            Cart
+                            {cart.length > 0 && (
+                                <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
+                                    {cart.reduce((total, item) => total + item.quantity, 0)}
+                                </span>
+                            )}
+                        </button>
+                    </div>
+                    
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow mb-6">
+                        <div className="p-4 border-b border-gray-200 dark:border-gray-700">
+                            <div className="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
+                                <div className="relative md:w-1/3">
+                                    <input
+                                        type="text"
+                                        placeholder="Search products..."
+                                        className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                    />
+                                    <i className="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                                </div>
+                                
+                                <div className="flex space-x-2">
+                                    <select
+                                        className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                        value={filterCategory}
+                                        onChange={(e) => setFilterCategory(e.target.value)}
+                                    >
+                                        <option value="">All Categories</option>
+                                        <option value="Antibiotic">Antibiotics</option>
+                                        <option value="Vaccine">Vaccines</option>
+                                        <option value="Supplement">Supplements</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 p-6">
+                            {filteredProducts.map(product => (
+                                <div key={product.id} className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
+                                    <div className="p-4">
+                                        <div className="flex justify-between items-start mb-2">
+                                            <h3 className="text-lg font-semibold">{product.name}</h3>
+                                            <span className="bg-blue-100 text-blue-800 text-xs font-semibold px-2.5 py-0.5 rounded dark:bg-blue-900 dark:text-blue-100">
+                                                {product.category}
+                                            </span>
+                                        </div>
+                                        <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">{product.description}</p>
+                                        
+                                        <div className="flex justify-between items-center mb-4">
+                                            <div>
+                                                <span className="text-lg font-bold">${product.price.toFixed(2)}</span>
+                                                <span className="text-sm text-gray-500 dark:text-gray-400 ml-1">per unit</span>
+                                            </div>
+                                            <div className="text-sm">
+                                                <span className="text-gray-500 dark:text-gray-400">Stock:</span>
+                                                <span className={`ml-1 font-medium ${product.stock > 50 ? 'text-green-600 dark:text-green-400' : product.stock > 20 ? 'text-yellow-600 dark:text-yellow-400' : 'text-red-600 dark:text-red-400'}`}>
+                                                    {product.stock}
+                                                </span>
+                                            </div>
+                                        </div>
+                                        
+                                        <div className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+                                            <span>Supplier: </span>
+                                            <span className="font-medium">{product.supplier}</span>
+                                        </div>
+                                        
+                                        <button 
+                                            className="w-full bg-primary-600 hover:bg-primary-700 text-white py-2 rounded-md flex items-center justify-center"
+                                            onClick={() => addToCart(product)}
+                                            disabled={product.stock === 0}
+                                        >
+                                            <i className="fas fa-cart-plus mr-2"></i>
+                                            Add to Cart
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                    
+                    {/* Shopping Cart Modal */}
+                    {showCart && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
+                                <div className="p-6 border-b border-gray-200 dark:border-gray-700">
+                                    <div className="flex justify-between items-center">
+                                        <h3 className="text-xl font-semibold">Shopping Cart</h3>
+                                        <button 
+                                            className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+                                            onClick={() => setShowCart(false)}
+                                        >
+                                            <i className="fas fa-times"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                                <div className="flex-1 overflow-y-auto p-6">
+                                    {cart.length === 0 ? (
+                                        <div className="text-center py-8">
+                                            <i className="fas fa-shopping-cart text-gray-400 text-5xl mb-4"></i>
+                                            <p className="text-gray-500 dark:text-gray-400">Your cart is empty</p>
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-4">
+                                            {cart.map(item => (
+                                                <div key={item.id} className="flex items-center justify-between p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
+                                                    <div className="flex items-center">
+                                                        <div className="bg-blue-100 dark:bg-blue-900 rounded-lg p-3 mr-4">
+                                                            <i className="fas fa-pills text-blue-600 dark:text-blue-300"></i>
+                                                        </div>
+                                                        <div>
+                                                            <h4 className="font-medium">{item.name}</h4>
+                                                            <p className="text-sm text-gray-500 dark:text-gray-400">${item.price.toFixed(2)} per unit</p>
+                                                        </div>
+                                                    </div>
+                                                    
+                                                    <div className="flex items-center">
+                                                        <div className="flex items-center border border-gray-300 dark:border-gray-600 rounded-md mr-4">
+                                                            <button 
+                                                                className="px-2 py-1 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                                                                onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                                                            >
+                                                                <i className="fas fa-minus"></i>
+                                                            </button>
+                                                            <span className="px-3 py-1">{item.quantity}</span>
+                                                            <button 
+                                                                className="px-2 py-1 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                                                                onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                                                            >
+                                                                <i className="fas fa-plus"></i>
+                                                            </button>
+                                                        </div>
+                                                        
+                                                        <div className="w-20 text-right font-medium">
+                                                            ${(item.price * item.quantity).toFixed(2)}
+                                                        </div>
+                                                        
+                                                        <button 
+                                                            className="ml-4 text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"
+                                                            onClick={() => removeFromCart(item.id)}
+                                                        >
+                                                            <i className="fas fa-trash"></i>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                            
+                                            <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mt-4">
+                                                <div className="flex justify-between items-center mb-4">
+                                                    <span className="text-lg font-semibold">Total:</span>
+                                                    <span className="text-xl font-bold">${calculateTotal().toFixed(2)}</span>
+                                                </div>
+                                                
+                                                <button 
+                                                    className="w-full bg-primary-600 hover:bg-primary-700 text-white py-3 rounded-md font-medium"
+                                                    onClick={() => setShowCheckout(true)}
+                                                >
+                                                    Proceed to Checkout
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    
+                    {/* Checkout Modal */}
+                    {showCheckout && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg w-full max-w-md">
+                                <div className="p-6 border-b border-gray-200 dark:border-gray-700">
+                                    <div className="flex justify-between items-center">
+                                        <h3 className="text-xl font-semibold">Checkout</h3>
+                                        <button 
+                                            className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+                                            onClick={() => setShowCheckout(false)}
+                                        >
+                                            <i className="fas fa-times"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                                <div className="p-6">
+                                    <div className="mb-6">
+                                        <h4 className="font-medium mb-2">Order Summary</h4>
+                                        <div className="bg-gray-50 dark:bg-gray-700 p-4 rounded-lg">
+                                            {cart.map(item => (
+                                                <div key={item.id} className="flex justify-between mb-2">
+                                                    <span>{item.name} × {item.quantity}</span>
+                                                    <span>${(item.price * item.quantity).toFixed(2)}</span>
+                                                </div>
+                                            ))}
+                                            <div className="border-t border-gray-200 dark:border-gray-600 pt-2 mt-2 flex justify-between font-bold">
+                                                <span>Total:</span>
+                                                <span>${calculateTotal().toFixed(2)}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="space-y-4">
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Farm</label>
+                                            <select
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={orderDetails.farmId}
+                                                onChange={(e) => setOrderDetails({...orderDetails, farmId: parseInt(e.target.value)})}
+                                            >
+                                                {data.farms.map(farm => (
+                                                    <option key={farm.id} value={farm.id}>{farm.name}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Delivery Address</label>
+                                            <textarea
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                rows="3"
+                                                value={orderDetails.deliveryAddress}
+                                                onChange={(e) => setOrderDetails({...orderDetails, deliveryAddress: e.target.value})}
+                                                placeholder="Enter delivery address"
+                                            ></textarea>
+                                        </div>
+                                        
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Payment Method</label>
+                                            <select
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={orderDetails.paymentMethod}
+                                                onChange={(e) => setOrderDetails({...orderDetails, paymentMethod: e.target.value})}
+                                            >
+                                                <option value="Credit Card">Credit Card</option>
+                                                <option value="Debit Card">Debit Card</option>
+                                                <option value="Bank Transfer">Bank Transfer</option>
+                                                <option value="Cash on Delivery">Cash on Delivery</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="flex justify-end space-x-3 mt-6">
+                                        <button 
+                                            className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
+                                            onClick={() => setShowCheckout(false)}
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button 
+                                            className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-md"
+                                            onClick={handleCheckout}
+                                        >
+                                            Place Order
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+        
+        // Orders Page Component
+        function OrdersPage({ data }) {
+            const [orders, setOrders] = useState(data.orders);
+            const [searchTerm, setSearchTerm] = useState('');
+            const [filterStatus, setFilterStatus] = useState('');
+            const [selectedOrder, setSelectedOrder] = useState(null);
+            const [showOrderDetail, setShowOrderDetail] = useState(false);
+            
+            const filteredOrders = orders.filter(order => {
+                const matchesSearch = order.id.toString().includes(searchTerm);
+                const matchesStatus = filterStatus ? order.status === filterStatus : true;
+                
+                return matchesSearch && matchesStatus;
+            });
+            
+            const getFarmName = (farmId) => {
+                const farm = data.farms.find(f => f.id === farmId);
+                return farm ? farm.name : 'Unknown';
+            };
+            
+            const getStatusColor = (status) => {
+                switch (status) {
+                    case 'Delivered':
+                        return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100';
+                    case 'Shipped':
+                        return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100';
+                    case 'Processing':
+                        return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100';
+                    case 'Pending':
+                        return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100';
+                    default:
+                        return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100';
+                }
+            };
+            
+            const viewOrderDetails = (order) => {
+                setSelectedOrder(order);
+                setShowOrderDetail(true);
+            };
+            
+            return (
+                <div>
+                    <div className="mb-6">
+                        <h1 className="text-2xl font-bold">Order Management</h1>
+                        <p className="text-gray-600 dark:text-gray-400">Track and manage your antimicrobial orders</p>
+                    </div>
+                    
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow mb-6">
+                        <div className="p-4 border-b border-gray-200 dark:border-gray-700">
+                            <div className="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
+                                <div className="relative md:w-1/3">
+                                    <input
+                                        type="text"
+                                        placeholder="Search orders..."
+                                        className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                    />
+                                    <i className="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                                </div>
+                                
+                                <div className="flex space-x-2">
+                                    <select
+                                        className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                        value={filterStatus}
+                                        onChange={(e) => setFilterStatus(e.target.value)}
+                                    >
+                                        <option value="">All Statuses</option>
+                                        <option value="Pending">Pending</option>
+                                        <option value="Processing">Processing</option>
+                                        <option value="Shipped">Shipped</option>
+                                        <option value="Delivered">Delivered</option>
+                                    </select>
+                                    
+                                    <button className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700">
+                                        <i className="fas fa-download mr-2"></i>
+                                        Export
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div className="overflow-x-auto">
+                            <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                                <thead>
+                                    <tr>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Order ID</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Date</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Farm</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Items</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
+                                        <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                                    {filteredOrders.map(order => (
+                                        <tr key={order.id}>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm font-medium">#{order.id}</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm">{order.date}</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm">{getFarmName(order.farmId)}</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm">{order.items} items</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm font-medium">${order.total.toFixed(2)}</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(order.status)}`}>
+                                                    {order.status}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                                <button 
+                                                    className="text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300"
+                                                    onClick={() => viewOrderDetails(order)}
+                                                >
+                                                    <i className="fas fa-eye mr-1"></i>
+                                                    View
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    {/* Order Detail Modal */}
+                    {showOrderDetail && selectedOrder && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg w-full max-w-2xl">
+                                <div className="p-6 border-b border-gray-200 dark:border-gray-700">
+                                    <div className="flex justify-between items-center">
+                                        <h3 className="text-xl font-semibold">Order Details #{selectedOrder.id}</h3>
+                                        <button 
+                                            className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+                                            onClick={() => setShowOrderDetail(false)}
+                                        >
+                                            <i className="fas fa-times"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                                <div className="p-6">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                                        <div>
+                                            <h4 className="font-medium mb-2">Order Information</h4>
+                                            <div className="bg-gray-50 dark:bg-gray-700 p-4 rounded-lg">
+                                                <div className="flex justify-between mb-2">
+                                                    <span className="text-gray-500 dark:text-gray-400">Order Date:</span>
+                                                    <span>{selectedOrder.date}</span>
+                                                </div>
+                                                <div className="flex justify-between mb-2">
+                                                    <span className="text-gray-500 dark:text-gray-400">Status:</span>
+                                                    <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(selectedOrder.status)}`}>
+                                                        {selectedOrder.status}
+                                                    </span>
+                                                </div>
+                                                <div className="flex justify-between">
+                                                    <span className="text-gray-500 dark:text-gray-400">Total:</span>
+                                                    <span className="font-medium">${selectedOrder.total.toFixed(2)}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        
+                                        <div>
+                                            <h4 className="font-medium mb-2">Delivery Information</h4>
+                                            <div className="bg-gray-50 dark:bg-gray-700 p-4 rounded-lg">
+                                                <div className="mb-2">
+                                                    <span className="text-gray-500 dark:text-gray-400">Farm:</span>
+                                                    <span className="ml-2">{getFarmName(selectedOrder.farmId)}</span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-gray-500 dark:text-gray-400">Address:</span>
+                                                    <span className="ml-2">123 Farm Road, Countryside</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="mb-6">
+                                        <h4 className="font-medium mb-2">Order Items</h4>
+                                        <div className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
+                                            <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                                                <thead className="bg-gray-50 dark:bg-gray-700">
+                                                    <tr>
+                                                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Product</th>
+                                                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Quantity</th>
+                                                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Price</th>
+                                                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                                                    {/* Mock order items */}
+                                                    <tr>
+                                                        <td className="px-4 py-3 whitespace-nowrap">
+                                                            <div className="text-sm font-medium">Amoxicillin 500mg</div>
+                                                        <div className="text-sm text-gray-500 dark:text-gray-400">Antibiotic</div>
+                                                        </td>
+                                                        <td className="px-4 py-3 whitespace-nowrap text-sm">2</td>
+                                                        <td className="px-4 py-3 whitespace-nowrap text-sm">$24.99</td>
+                                                        <td className="px-4 py-3 whitespace-nowrap text-sm font-medium">$49.98</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td className="px-4 py-3 whitespace-nowrap">
+                                                            <div className="text-sm font-medium">Penicillin G</div>
+                                                            <div className="text-sm text-gray-500 dark:text-gray-400">Antibiotic</div>
+                                                        </td>
+                                                        <td className="px-4 py-3 whitespace-nowrap text-sm">1</td>
+                                                        <td className="px-4 py-3 whitespace-nowrap text-sm">$18.75</td>
+                                                        <td className="px-4 py-3 whitespace-nowrap text-sm font-medium">$18.75</td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="flex justify-end space-x-3">
+                                        <button className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700">
+                                            <i className="fas fa-download mr-2"></i>
+                                            Download Invoice
+                                        </button>
+                                        <button className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-md">
+                                            Track Order
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+        
+        // Compliance Page Component
+        function CompliancePage({ data }) {
+            const [applications, setApplications] = useState(data.applications);
+            const [searchTerm, setSearchTerm] = useState('');
+            const [filterStatus, setFilterStatus] = useState('');
+            const [showAddModal, setShowAddModal] = useState(false);
+            const [selectedApplication, setSelectedApplication] = useState(null);
+            const [showDetailModal, setShowDetailModal] = useState(false);
+            const [reviewComment, setReviewComment] = useState('');
+            const [newApplication, setNewApplication] = useState({
+                title: '',
+                description: '',
+                documents: []
+            });
+            
+            const filteredApplications = applications.filter(application => {
+                const matchesSearch = application.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                                    application.submittedBy.toLowerCase().includes(searchTerm.toLowerCase());
+                const matchesStatus = filterStatus ? application.status === filterStatus : true;
+                
+                return matchesSearch && matchesStatus;
+            });
+            
+            const handleAddApplication = () => {
+                if (newApplication.title && newApplication.description) {
+                    const application = {
+                        id: applications.length + 1,
+                        title: newApplication.title,
+                        date: new Date().toISOString().split('T')[0],
+                        status: 'Pending Review',
+                        submittedBy: 'Current User',
+                        reviewedBy: null
+                    };
+                    setApplications([...applications, application]);
+                    setNewApplication({
+                        title: '',
+                        description: '',
+                        documents: []
+                    });
+                    setShowAddModal(false);
+                }
+            };
+            
+            const viewApplicationDetails = (application) => {
+                setSelectedApplication(application);
+                setShowDetailModal(true);
+            };
+            
+            const approveApplication = () => {
+                if (selectedApplication) {
+                    setApplications(applications.map(app => 
+                        app.id === selectedApplication.id ? 
+                        { ...app, status: 'Approved', reviewedBy: 'Current User' } : 
+                        app
+                    ));
+                    setShowDetailModal(false);
+                }
+            };
+            
+            const rejectApplication = () => {
+                if (selectedApplication && reviewComment) {
+                    setApplications(applications.map(app => 
+                        app.id === selectedApplication.id ? 
+                        { ...app, status: 'Rejected', reviewedBy: 'Current User' } : 
+                        app
+                    ));
+                    setShowDetailModal(false);
+                    setReviewComment('');
+                } else {
+                    alert('Please provide a reason for rejection');
+                }
+            };
+            
+            const requestRevision = () => {
+                if (selectedApplication && reviewComment) {
+                    setApplications(applications.map(app => 
+                        app.id === selectedApplication.id ? 
+                        { ...app, status: 'Pending Revision', reviewedBy: 'Current User' } : 
+                        app
+                    ));
+                    setShowDetailModal(false);
+                    setReviewComment('');
+                } else {
+                    alert('Please provide comments for revision');
+                }
+            };
+            
+            const getStatusColor = (status) => {
+                switch (status) {
+                    case 'Approved':
+                        return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100';
+                    case 'Pending Review':
+                        return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100';
+                    case 'Pending Revision':
+                        return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100';
+                    case 'Rejected':
+                        return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100';
+                    default:
+                        return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100';
+                }
+            };
+            
+            return (
+                <div>
+                    <div className="flex justify-between items-center mb-6">
+                        <div>
+                            <h1 className="text-2xl font-bold">Compliance Management</h1>
+                            <p className="text-gray-600 dark:text-gray-400">Submit and review compliance applications</p>
+                        </div>
+                        <button 
+                            className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-md flex items-center"
+                            onClick={() => setShowAddModal(true)}
+                        >
+                            <i className="fas fa-plus mr-2"></i>
+                            New Application
+                        </button>
+                    </div>
+                    
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow mb-6">
+                        <div className="p-4 border-b border-gray-200 dark:border-gray-700">
+                            <div className="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
+                                <div className="relative md:w-1/3">
+                                    <input
+                                        type="text"
+                                        placeholder="Search applications..."
+                                        className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                    />
+                                    <i className="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                                </div>
+                                
+                                <div className="flex space-x-2">
+                                    <select
+                                        className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                        value={filterStatus}
+                                        onChange={(e) => setFilterStatus(e.target.value)}
+                                    >
+                                        <option value="">All Statuses</option>
+                                        <option value="Pending Review">Pending Review</option>
+                                        <option value="Pending Revision">Pending Revision</option>
+                                        <option value="Approved">Approved</option>
+                                        <option value="Rejected">Rejected</option>
+                                    </select>
+                                    
+                                    <button className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700">
+                                        <i className="fas fa-download mr-2"></i>
+                                        Export
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div className="overflow-x-auto">
+                            <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                                <thead>
+                                    <tr>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Title</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Date</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Submitted By</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
+                                        <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                                    {filteredApplications.map(application => (
+                                        <tr key={application.id}>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm font-medium">{application.title}</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm">{application.date}</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm">{application.submittedBy}</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(application.status)}`}>
+                                                    {application.status}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                                <button 
+                                                    className="text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300"
+                                                    onClick={() => viewApplicationDetails(application)}
+                                                >
+                                                    <i className="fas fa-eye mr-1"></i>
+                                                    View
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    {/* Add Application Modal */}
+                    {showAddModal && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg w-full max-w-md">
+                                <div className="p-6">
+                                    <h3 className="text-xl font-semibold mb-4">New Compliance Application</h3>
+                                    
+                                    <div className="space-y-4">
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Title</label>
+                                            <input
+                                                type="text"
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={newApplication.title}
+                                                onChange={(e) => setNewApplication({...newApplication, title: e.target.value})}
+                                                placeholder="Application title"
+                                            />
+                                        </div>
+                                        
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Description</label>
+                                            <textarea
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                rows="4"
+                                                value={newApplication.description}
+                                                onChange={(e) => setNewApplication({...newApplication, description: e.target.value})}
+                                                placeholder="Application description"
+                                            ></textarea>
+                                        </div>
+                                        
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Documents</label>
+                                            <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-md p-4 text-center">
+                                                <i className="fas fa-cloud-upload-alt text-gray-400 text-2xl mb-2"></i>
+                                                <p className="text-sm text-gray-500 dark:text-gray-400">Drag and drop files here or click to browse</p>
+                                                <button className="mt-2 text-sm text-primary-600 hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300">
+                                                    Browse Files
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="flex justify-end space-x-3 mt-6">
+                                        <button 
+                                            className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
+                                            onClick={() => setShowAddModal(false)}
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button 
+                                            className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-md"
+                                            onClick={handleAddApplication}
+                                        >
+                                            Submit Application
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    
+                    {/* Application Detail Modal */}
+                    {showDetailModal && selectedApplication && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
+                                <div className="p-6 border-b border-gray-200 dark:border-gray-700">
+                                    <div className="flex justify-between items-center">
+                                        <h3 className="text-xl font-semibold">{selectedApplication.title}</h3>
+                                        <button 
+                                            className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+                                            onClick={() => setShowDetailModal(false)}
+                                        >
+                                            <i className="fas fa-times"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                                <div className="flex-1 overflow-y-auto p-6">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                                        <div>
+                                            <h4 className="font-medium mb-2">Application Information</h4>
+                                            <div className="bg-gray-50 dark:bg-gray-700 p-4 rounded-lg">
+                                                <div className="flex justify-between mb-2">
+                                                    <span className="text-gray-500 dark:text-gray-400">Application ID:</span>
+                                                    <span>#{selectedApplication.id}</span>
+                                                </div>
+                                                <div className="flex justify-between mb-2">
+                                                    <span className="text-gray-500 dark:text-gray-400">Date Submitted:</span>
+                                                    <span>{selectedApplication.date}</span>
+                                                </div>
+                                                <div className="flex justify-between mb-2">
+                                                    <span className="text-gray-500 dark:text-gray-400">Submitted By:</span>
+                                                    <span>{selectedApplication.submittedBy}</span>
+                                                </div>
+                                                <div className="flex justify-between">
+                                                    <span className="text-gray-500 dark:text-gray-400">Status:</span>
+                                                    <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(selectedApplication.status)}`}>
+                                                        {selectedApplication.status}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        
+                                        <div>
+                                            <h4 className="font-medium mb-2">Review Information</h4>
+                                            <div className="bg-gray-50 dark:bg-gray-700 p-4 rounded-lg">
+                                                <div className="flex justify-between mb-2">
+                                                    <span className="text-gray-500 dark:text-gray-400">Reviewed By:</span>
+                                                    <span>{selectedApplication.reviewedBy || 'Not reviewed yet'}</span>
+                                                </div>
+                                                <div className="flex justify-between">
+                                                    <span className="text-gray-500 dark:text-gray-400">Review Date:</span>
+                                                    <span>{selectedApplication.reviewedBy ? '2023-06-15' : 'Not reviewed yet'}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="mb-6">
+                                        <h4 className="font-medium mb-2">Application Details</h4>
+                                        <div className="bg-gray-50 dark:bg-gray-700 p-4 rounded-lg">
+                                            <p className="mb-4">This is a detailed description of the compliance application. It includes information about antimicrobial usage, residue testing results, and compliance with regulatory requirements.</p>
+                                            
+                                            <h5 className="font-medium mb-2">Attached Documents</h5>
+                                            <div className="space-y-2">
+                                                <div className="flex items-center p-2 border border-gray-200 dark:border-gray-600 rounded-md">
+                                                    <i className="fas fa-file-pdf text-red-500 mr-2"></i>
+                                                    <span className="text-sm">Lab_Report_2023-06-01.pdf</span>
+                                                    <button className="ml-auto text-primary-600 hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300">
+                                                        <i className="fas fa-download"></i>
+                                                    </button>
+                                                </div>
+                                                <div className="flex items-center p-2 border border-gray-200 dark:border-gray-600 rounded-md">
+                                                    <i className="fas fa-file-excel text-green-500 mr-2"></i>
+                                                    <span className="text-sm">Treatment_Records.xlsx</span>
+                                                    <button className="ml-auto text-primary-600 hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300">
+                                                        <i className="fas fa-download"></i>
+                                                    </button>
+                                                </div>
+                                                <div className="flex items-center p-2 border border-gray-200 dark:border-gray-600 rounded-md">
+                                                    <i className="fas fa-file-image text-blue-500 mr-2"></i>
+                                                    <span className="text-sm">Test_Results_Image.jpg</span>
+                                                    <button className="ml-auto text-primary-600 hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300">
+                                                        <i className="fas fa-download"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    {selectedApplication.status === 'Pending Review' && (
+                                        <div className="mb-6">
+                                            <h4 className="font-medium mb-2">Review Application</h4>
+                                            <div className="bg-gray-50 dark:bg-gray-700 p-4 rounded-lg">
+                                                <div className="mb-4">
+                                                    <label className="block text-sm font-medium mb-1">Comments</label>
+                                                    <textarea
+                                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                        rows="3"
+                                                        value={reviewComment}
+                                                        onChange={(e) => setReviewComment(e.target.value)}
+                                                        placeholder="Enter your comments or feedback"
+                                                    ></textarea>
+                                                </div>
+                                                
+                                                <div className="flex justify-end space-x-3">
+                                                    <button 
+                                                        className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-md"
+                                                        onClick={rejectApplication}
+                                                    >
+                                                        Reject
+                                                    </button>
+                                                    <button 
+                                                        className="px-4 py-2 bg-yellow-600 hover:bg-yellow-700 text-white rounded-md"
+                                                        onClick={requestRevision}
+                                                    >
+                                                        Request Revision
+                                                    </button>
+                                                    <button 
+                                                        className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-md"
+                                                        onClick={approveApplication}
+                                                    >
+                                                        Approve
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+        
+        // Users Page Component
+        function UsersPage({ data, userRole }) {
+            const [users, setUsers] = useState(data.users);
+            const [searchTerm, setSearchTerm] = useState('');
+            const [filterRole, setFilterRole] = useState('');
+            const [filterStatus, setFilterStatus] = useState('');
+            const [showAddModal, setShowAddModal] = useState(false);
+            const [editingUser, setEditingUser] = useState(null);
+            const [newUser, setNewUser] = useState({
+                name: '',
+                email: '',
+                role: 'Farmer',
+                status: 'Active'
+            });
+            
+            const filteredUsers = users.filter(user => {
+                const matchesSearch = user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                                    user.email.toLowerCase().includes(searchTerm.toLowerCase());
+                const matchesRole = filterRole ? user.role === filterRole : true;
+                const matchesStatus = filterStatus ? user.status === filterStatus : true;
+                
+                return matchesSearch && matchesRole && matchesStatus;
+            });
+            
+            const handleAddUser = () => {
+                if (newUser.name && newUser.email && newUser.role) {
+                    const user = {
+                        id: users.length + 1,
+                        ...newUser
+                    };
+                    setUsers([...users, user]);
+                    setNewUser({
+                        name: '',
+                        email: '',
+                        role: 'Farmer',
+                        status: 'Active'
+                    });
+                    setShowAddModal(false);
+                }
+            };
+            
+            const handleEditUser = (user) => {
+                setEditingUser(user);
+                setNewUser({
+                    name: user.name,
+                    email: user.email,
+                    role: user.role,
+                    status: user.status
+                });
+                setShowAddModal(true);
+            };
+            
+            const handleUpdateUser = () => {
+                if (editingUser && newUser.name && newUser.email && newUser.role) {
+                    setUsers(users.map(user => 
+                        user.id === editingUser.id ? { ...editingUser, ...newUser } : user
+                    ));
+                    setEditingUser(null);
+                    setNewUser({
+                        name: '',
+                        email: '',
+                        role: 'Farmer',
+                        status: 'Active'
+                    });
+                    setShowAddModal(false);
+                }
+            };
+            
+            const handleDeleteUser = (id) => {
+                if (window.confirm('Are you sure you want to delete this user?')) {
+                    setUsers(users.filter(user => user.id !== id));
+                }
+            };
+            
+            const toggleUserStatus = (id) => {
+                setUsers(users.map(user => 
+                    user.id === id ? { ...user, status: user.status === 'Active' ? 'Inactive' : 'Active' } : user
+                ));
+            };
+            
+            const getRoleColor = (role) => {
+                switch (role) {
+                    case 'Admin':
+                        return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-100';
+                    case 'Farm Manager':
+                        return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100';
+                    case 'Compliance Officer':
+                        return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100';
+                    case 'Supplier':
+                        return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100';
+                    case 'Farmer':
+                        return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100';
+                    default:
+                        return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100';
+                }
+            };
+            
+            const getStatusColor = (status) => {
+                return status === 'Active' 
+                    ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100' 
+                    : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100';
+            };
+            
+            return (
+                <div>
+                    <div className="flex justify-between items-center mb-6">
+                        <div>
+                            <h1 className="text-2xl font-bold">User Management</h1>
+                            <p className="text-gray-600 dark:text-gray-400">Manage system users and their permissions</p>
+                        </div>
+                        <button 
+                            className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-md flex items-center"
+                            onClick={() => {
+                                setEditingUser(null);
+                                setNewUser({
+                                    name: '',
+                                    email: '',
+                                    role: 'Farmer',
+                                    status: 'Active'
+                                });
+                                setShowAddModal(true);
+                            }}
+                        >
+                            <i className="fas fa-plus mr-2"></i>
+                            Add User
+                        </button>
+                    </div>
+                    
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow mb-6">
+                        <div className="p-4 border-b border-gray-200 dark:border-gray-700">
+                            <div className="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
+                                <div className="relative md:w-1/3">
+                                    <input
+                                        type="text"
+                                        placeholder="Search users..."
+                                        className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                    />
+                                    <i className="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                                </div>
+                                
+                                <div className="flex space-x-2">
+                                    <select
+                                        className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                        value={filterRole}
+                                        onChange={(e) => setFilterRole(e.target.value)}
+                                    >
+                                        <option value="">All Roles</option>
+                                        <option value="Admin">Admin</option>
+                                        <option value="Farm Manager">Farm Manager</option>
+                                        <option value="Compliance Officer">Compliance Officer</option>
+                                        <option value="Supplier">Supplier</option>
+                                        <option value="Farmer">Farmer</option>
+                                    </select>
+                                    
+                                    <select
+                                        className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                        value={filterStatus}
+                                        onChange={(e) => setFilterStatus(e.target.value)}
+                                    >
+                                        <option value="">All Statuses</option>
+                                        <option value="Active">Active</option>
+                                        <option value="Inactive">Inactive</option>
+                                    </select>
+                                    
+                                    <button className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700">
+                                        <i className="fas fa-download mr-2"></i>
+                                        Export
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div className="overflow-x-auto">
+                            <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                                <thead>
+                                    <tr>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Name</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Email</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Role</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
+                                        <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                                    {filteredUsers.map(user => (
+                                        <tr key={user.id}>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="flex items-center">
+                                                    <div className="flex-shrink-0 h-10 w-10 bg-primary-100 dark:bg-primary-900 rounded-full flex items-center justify-center">
+                                                        <span className="text-primary-600 dark:text-primary-300 font-semibold">
+                                                            {user.name.charAt(0)}
+                                                        </span>
+                                                    </div>
+                                                    <div className="ml-4">
+                                                        <div className="text-sm font-medium">{user.name}</div>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="text-sm">{user.email}</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getRoleColor(user.role)}`}>
+                                                    {user.role}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(user.status)}`}>
+                                                    {user.status}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                                <button 
+                                                    className="text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 mr-3"
+                                                    onClick={() => handleEditUser(user)}
+                                                >
+                                                    <i className="fas fa-edit"></i>
+                                                </button>
+                                                <button 
+                                                    className={`${user.status === 'Active' ? 'text-yellow-600 hover:text-yellow-900 dark:text-yellow-400 dark:hover:text-yellow-300' : 'text-green-600 hover:text-green-900 dark:text-green-400 dark:hover:text-green-300'} mr-3`}
+                                                    onClick={() => toggleUserStatus(user.id)}
+                                                    title={user.status === 'Active' ? 'Deactivate User' : 'Activate User'}
+                                                >
+                                                    <i className={`fas ${user.status === 'Active' ? 'fa-user-slash' : 'fa-user-check'}`}></i>
+                                                </button>
+                                                <button 
+                                                    className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
+                                                    onClick={() => handleDeleteUser(user.id)}
+                                                >
+                                                    <i className="fas fa-trash"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    {/* Add/Edit User Modal */}
+                    {showAddModal && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg w-full max-w-md">
+                                <div className="p-6">
+                                    <h3 className="text-xl font-semibold mb-4">
+                                        {editingUser ? 'Edit User' : 'Add New User'}
+                                    </h3>
+                                    
+                                    <div className="space-y-4">
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Name</label>
+                                            <input
+                                                type="text"
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={newUser.name}
+                                                onChange={(e) => setNewUser({...newUser, name: e.target.value})}
+                                            />
+                                        </div>
+                                        
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Email</label>
+                                            <input
+                                                type="email"
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={newUser.email}
+                                                onChange={(e) => setNewUser({...newUser, email: e.target.value})}
+                                            />
+                                        </div>
+                                        
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Role</label>
+                                            <select
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={newUser.role}
+                                                onChange={(e) => setNewUser({...newUser, role: e.target.value})}
+                                            >
+                                                <option value="Admin">Admin</option>
+                                                <option value="Farm Manager">Farm Manager</option>
+                                                <option value="Compliance Officer">Compliance Officer</option>
+                                                <option value="Supplier">Supplier</option>
+                                                <option value="Farmer">Farmer</option>
+                                            </select>
+                                        </div>
+                                        
+                                        <div>
+                                            <label className="block text-sm font-medium mb-1">Status</label>
+                                            <select
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700"
+                                                value={newUser.status}
+                                                onChange={(e) => setNewUser({...newUser, status: e.target.value})}
+                                            >
+                                                <option value="Active">Active</option>
+                                                <option value="Inactive">Inactive</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="flex justify-end space-x-3 mt-6">
+                                        <button 
+                                            className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
+                                            onClick={() => setShowAddModal(false)}
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button 
+                                            className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-md"
+                                            onClick={editingUser ? handleUpdateUser : handleAddUser}
+                                        >
+                                            {editingUser ? 'Update User' : 'Add User'}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+        
+        // Notifications Page Component
+        function NotificationsPage({ notifications, markAsRead }) {
+            const [filterType, setFilterType] = useState('');
+            
+            const filteredNotifications = notifications.filter(notification => {
+                return filterType ? notification.type === filterType : true;
+            });
+            
+            const getTypeIcon = (type) => {
+                switch (type) {
+                    case 'info':
+                        return 'fas fa-info-circle text-blue-500';
+                    case 'warning':
+                        return 'fas fa-exclamation-triangle text-yellow-500';
+                    case 'danger':
+                        return 'fas fa-exclamation-circle text-red-500';
+                    case 'success':
+                        return 'fas fa-check-circle text-green-500';
+                    default:
+                        return 'fas fa-bell text-gray-500';
+                }
+            };
+            
+            const getTypeColor = (type) => {
+                switch (type) {
+                    case 'info':
+                        return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100';
+                    case 'warning':
+                        return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100';
+                    case 'danger':
+                        return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100';
+                    case 'success':
+                        return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100';
+                    default:
+                        return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100';
+                }
+            };
+            
+            const markAllAsRead = () => {
+                notifications.forEach(notification => {
+                    if (!notification.read) {
+                        markAsRead(notification.id);
+                    }
+                });
+            };
+            
+            return (
+                <div>
+                    <div className="flex justify-between items-center mb-6">
+                        <div>
+                            <h1 className="text-2xl font-bold">Notifications</h1>
+                            <p className="text-gray-600 dark:text-gray-400">Stay updated with system alerts and notifications</p>
+                        </div>
+                        <button 
+                            className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
+                            onClick={markAllAsRead}
+                        >
+                            Mark All as Read
+                        </button>
+                    </div>
+                    
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow mb-6">
+                        <div className="p-4 border-b border-gray-200 dark:border-gray-700">
+                            <div className="flex flex-wrap gap-2">
+                                <button 
+                                    className={`px-3 py-1 rounded-full text-sm ${filterType === '' ? 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-100' : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100'}`}
+                                    onClick={() => setFilterType('')}
+                                >
+                                    All
+                                </button>
+                                <button 
+                                    className={`px-3 py-1 rounded-full text-sm ${filterType === 'info' ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100' : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100'}`}
+                                    onClick={() => setFilterType('info')}
+                                >
+                                    Information
+                                </button>
+                                <button 
+                                    className={`px-3 py-1 rounded-full text-sm ${filterType === 'warning' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100' : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100'}`}
+                                    onClick={() => setFilterType('warning')}
+                                >
+                                    Warnings
+                                </button>
+                                <button 
+                                    className={`px-3 py-1 rounded-full text-sm ${filterType === 'danger' ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100' : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100'}`}
+                                    onClick={() => setFilterType('danger')}
+                                >
+                                    Alerts
+                                </button>
+                                <button 
+                                    className={`px-3 py-1 rounded-full text-sm ${filterType === 'success' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100' : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100'}`}
+                                    onClick={() => setFilterType('success')}
+                                >
+                                    Success
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div className="divide-y divide-gray-200 dark:divide-gray-700">
+                            {filteredNotifications.length === 0 ? (
+                                <div className="p-8 text-center">
+                                    <i className="fas fa-bell-slash text-gray-400 text-4xl mb-4"></i>
+                                    <p className="text-gray-500 dark:text-gray-400">No notifications found</p>
+                                </div>
+                            ) : (
+                                filteredNotifications.map(notification => (
+                                    <div 
+                                        key={notification.id} 
+                                        className={`p-4 hover:bg-gray-50 dark:hover:bg-gray-750 cursor-pointer ${!notification.read ? 'bg-blue-50 dark:bg-blue-900/20' : ''}`}
+                                        onClick={() => markAsRead(notification.id)}
+                                    >
+                                        <div className="flex items-start">
+                                            <div className="flex-shrink-0 mt-1">
+                                                <i className={`${getTypeIcon(notification.type)} text-xl`}></i>
+                                            </div>
+                                            <div className="ml-4 flex-1">
+                                                <div className="flex items-center justify-between">
+                                                    <h4 className="text-sm font-medium">{notification.title}</h4>
+                                                    <div className="flex items-center space-x-2">
+                                                        <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getTypeColor(notification.type)}`}>
+                                                            {notification.type.charAt(0).toUpperCase() + notification.type.slice(1)}
+                                                        </span>
+                                                        <span className="text-xs text-gray-500 dark:text-gray-400">{notification.date}</span>
+                                                    </div>
+                                                </div>
+                                                <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{notification.message}</p>
+                                            </div>
+                                            {!notification.read && (
+                                                <div className="flex-shrink-0 ml-4">
+                                                    <div className="w-3 h-3 rounded-full bg-blue-500"></div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+        
+        // Render the App
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
